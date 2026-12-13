@@ -27,7 +27,7 @@ async function runEngagementNudge(req: NextRequest) {
     const candidates = await prisma.user.findMany({
       where: {
         createdAt: { lte: startCutoff },
-        subscriptions: { none: { status: { in: ['active', 'trialing'] } } },
+        subscriptions: { none: { status: { in: ['active', 'trialing', 'past_due'] } } },
       },
       include: {
         testResults: { select: { id: true } },

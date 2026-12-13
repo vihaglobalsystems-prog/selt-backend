@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { sendTestCompletedEmail } from '@/lib/email';
+import { getAccessSubscription } from '@/lib/subscription';
 
 export async function GET(req: NextRequest) {
   const email = req.headers.get('x-user-email');
@@ -64,9 +65,7 @@ export async function POST(req: NextRequest) {
 
       if (!alreadySent) {
         // Check if user has an active subscription (to personalise upsell)
-        const activeSub = await prisma.subscription.findFirst({
-          where: { userId: user.id, status: { in: ['active', 'trialing'] } },
-        });
+        const activeSub = await getAccessSubscription(user.id);
 
         const overallScore = rest.overallScore ??
           Math.round(

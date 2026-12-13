@@ -29,7 +29,7 @@ async function runWinBack(req: NextRequest) {
     const candidates = await prisma.user.findMany({
       where: {
         createdAt: { lte: thirtyDaysAgo },
-        subscriptions: { none: { status: { in: ['active', 'trialing'] } } },
+        subscriptions: { none: { status: { in: ['active', 'trialing', 'past_due'] } } },
         testResults: { some: {} },    // at least one test taken
       },
       include: {

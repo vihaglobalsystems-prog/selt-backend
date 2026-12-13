@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getAccessSubscription } from '@/lib/subscription';
 
 export async function GET(req: NextRequest) {
   const userId = req.headers.get('x-user-id');
@@ -26,13 +27,7 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    const subscription = await prisma.subscription.findFirst({
-      where: {
-        userId: user.id,
-        status: { in: ['active', 'trialing'] },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+    const subscription = await getAccessSubscription(user.id);
 
     if (!subscription) {
       return NextResponse.json({
@@ -48,6 +43,7 @@ export async function GET(req: NextRequest) {
       status: subscription.status,
       currentPeriodEnd: subscription.currentPeriodEnd,
       cancelAtPeriodEnd: subscription.cancelAtPeriodEnd ?? false,
+      pastDue: subscription.status === 'past_due',
     });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });

@@ -46,7 +46,7 @@ async function runNurture(req: NextRequest) {
     const day3Candidates = await prisma.user.findMany({
       where: {
         createdAt: { gte: h73ago, lte: h48ago },
-        subscriptions: { none: { status: { in: ['active', 'trialing'] } } },
+        subscriptions: { none: { status: { in: ['active', 'trialing', 'past_due'] } } },
         emailLogs: { none: { emailType: 'nurture_day3' } },
       },
       include: {
@@ -60,7 +60,7 @@ async function runNurture(req: NextRequest) {
     const day7Candidates = await prisma.user.findMany({
       where: {
         createdAt: { gte: h169ago, lte: h144ago },
-        subscriptions: { none: { status: { in: ['active', 'trialing'] } } },
+        subscriptions: { none: { status: { in: ['active', 'trialing', 'past_due'] } } },
         emailLogs: { none: { emailType: 'nurture_day7' } },
       },
       include: { userProfile: true },
