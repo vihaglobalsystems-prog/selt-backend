@@ -11,7 +11,7 @@ export function middleware(req: NextRequest) {
       headers: {
         'Access-Control-Allow-Origin': allowedOrigin,
         'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, x-user-id, x-user-email, x-admin-email, x-cron-secret',
+        'Access-Control-Allow-Headers': 'Content-Type, x-user-id, x-user-email, Authorization, x-purge-secret, x-cron-secret',
         'Access-Control-Max-Age': '86400',
       },
     });
@@ -21,7 +21,7 @@ export function middleware(req: NextRequest) {
   const response = NextResponse.next();
   response.headers.set('Access-Control-Allow-Origin', allowedOrigin);
   response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
-  response.headers.set('Access-Control-Allow-Headers', 'Content-Type, x-user-id, x-user-email, x-admin-email, x-cron-secret');
+  response.headers.set('Access-Control-Allow-Headers', 'Content-Type, x-user-id, x-user-email, Authorization, x-purge-secret, x-cron-secret');
   return response;
 }
 

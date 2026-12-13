@@ -14,6 +14,13 @@ export async function POST(req: NextRequest) {
   const auth = validateAdmin(req);
   if (!auth.valid) return auth.error!;
 
+  // Destructive: also requires a separate PURGE_SECRET (env var) sent in the
+  // x-purge-secret header. If PURGE_SECRET is not set, purge is disabled.
+  const purgeSecret = process.env.PURGE_SECRET;
+  if (!purgeSecret || req.headers.get('x-purge-secret') !== purgeSecret) {
+    return NextResponse.json({ error: 'Purge disabled or missing x-purge-secret' }, { status: 403 });
+  }
+
   const url = new URL(req.url);
   const confirm = url.searchParams.get('confirm') === 'true';
 
