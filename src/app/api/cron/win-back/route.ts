@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { sendWinBackEmail } from '@/lib/email';
+import { EMAIL_POLICY, recentlyEmailedUserIds } from '@/lib/emailLimits';
 
 // Win-back cron — runs weekly (Sundays 11:00 UTC)
 // Targets users who:
@@ -21,13 +22,14 @@ async function runWinBack(req: NextRequest) {
   try {
     const now = new Date();
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-    const sixtyDaysAgo  = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
+    const sixtyDaysAgo  = new Date(now.getTime() - EMAIL_POLICY.WINBACK_INTERVAL_DAYS * 24 * 60 * 60 * 1000);
+    const recentlyEmailed = await recentlyEmailedUserIds(EMAIL_POLICY.WINBACK_QUIET_DAYS);
 
     // Find candidates: signed up 30+ days ago, no active sub, took at least 1 test
     const candidates = await prisma.user.findMany({
       where: {
         createdAt: { lte: thirtyDaysAgo },
-        subscriptions: { none: { status: 'active' } },
+        subscriptions: { none: { status: { in: ['active', 'trialing'] } } },
         testResults: { some: {} },    // at least one test taken
       },
       include: {
@@ -51,7 +53,7 @@ async function runWinBack(req: NextRequest) {
       if (profile.emailOptOut === true) { skipped++; continue; }
 
       // Skip if already had a win-back email in the last 60 days
-      if (user.emailLogs.length > 0) {
+      if (user.emailLogs.length > 0 || recentlyEmailed.has(user.id)) {
         skipped++;
         continue;
       }

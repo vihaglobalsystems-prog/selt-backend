@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { sendNurtureDay1, sendNurtureDay3, sendNurtureDay7 } from '@/lib/email';
+import { recentlyEmailedUserIds } from '@/lib/emailLimits';
 
 // Nurture cron — runs daily at 08:00 UTC
 // Fires three onboarding emails at the right time for each new user:
@@ -75,9 +76,14 @@ async function runNurture(req: NextRequest) {
       if (ok) sent1++;
     }
 
+    // Day 3 / 7 are skipped if a nudge or win-back email went out in the last
+    // 2 days, so users never get back-to-back emails from different streams.
+    const recentlyEmailed = await recentlyEmailedUserIds(2, ['engagement_nudge', 'win_back']);
+
     for (const u of day3Candidates) {
       const profile = (u.userProfile?.profile as Record<string, unknown>) || {};
       if (profile.emailOptOut === true) { continue; }
+      if (recentlyEmailed.has(u.id)) { continue; }
       const examDate = profile.examDate as string | undefined;
       const testCount = u.testResults.length; // rough proxy (1 = at least 1 test)
       const ok = await sendNurtureDay3(
@@ -91,6 +97,7 @@ async function runNurture(req: NextRequest) {
     for (const u of day7Candidates) {
       const profile = (u.userProfile?.profile as Record<string, unknown>) || {};
       if (profile.emailOptOut === true) { continue; }
+      if (recentlyEmailed.has(u.id)) { continue; }
       const examDate = profile.examDate as string | undefined;
       const ok = await sendNurtureDay7(
         { id: u.id, email: u.email, name: u.name },

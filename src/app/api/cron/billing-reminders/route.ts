@@ -18,9 +18,16 @@ async function runBillingReminders(req: NextRequest) {
     const now = new Date();
     const sevenDaysFromNow = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
 
+    // Only annual plans get a pre-renewal reminder; £0.99 monthly renewals
+    // don't need one every month. Skip if no annual price is configured.
+    if (!process.env.STRIPE_ANNUAL_PRICE_ID) {
+      return NextResponse.json({ message: 'No annual plan configured; no reminders sent' });
+    }
+
     const expiringSubscriptions = await prisma.subscription.findMany({
       where: {
         status: 'active',
+        stripePriceId: process.env.STRIPE_ANNUAL_PRICE_ID,
         cancelAtPeriodEnd: false,
         currentPeriodEnd: {
           gte: now,

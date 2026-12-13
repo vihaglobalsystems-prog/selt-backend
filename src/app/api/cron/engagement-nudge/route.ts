@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { sendEngagementNudge } from '@/lib/email';
+import { EMAIL_POLICY, recentlyEmailedUserIds } from '@/lib/emailLimits';
 
 async function runEngagementNudge(req: NextRequest) {
   // Allow: correct CRON_SECRET header/param OR Netlify internal scheduler
@@ -14,27 +15,27 @@ async function runEngagementNudge(req: NextRequest) {
 
   try {
     const now = new Date();
-    const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const DAY = 24 * 60 * 60 * 1000;
+    const startCutoff = new Date(now.getTime() - EMAIL_POLICY.NUDGE_START_AFTER_DAYS * DAY);
+    const intervalCutoff = new Date(now.getTime() - EMAIL_POLICY.NUDGE_INTERVAL_DAYS * DAY);
+    const recentlyEmailed = await recentlyEmailedUserIds(EMAIL_POLICY.MIN_DAYS_BETWEEN_MARKETING);
 
-    // Find all users who:
-    // 1. Signed up more than 24h ago
-    // 2. Have NOT paid (no active subscription / lifetime access)
-    // 3. Have not been nudged in the last 7 days
+    // Users who:
+    // 1. Signed up 8+ days ago (after the day 1/3/7 nurture emails)
+    // 2. Have NOT paid (no active/trialing subscription)
+    // 3. Have had fewer than 3 nudges ever, and none in the last 14 days
     const candidates = await prisma.user.findMany({
       where: {
-        createdAt: { lte: oneDayAgo },
+        createdAt: { lte: startCutoff },
         subscriptions: { none: { status: { in: ['active', 'trialing'] } } },
       },
       include: {
         testResults: { select: { id: true } },
         userProfile: { select: { profile: true } },
         emailLogs: {
-          where: {
-            emailType: 'engagement_nudge',
-            sentAt: { gte: sevenDaysAgo },
-          },
-          take: 1,
+          where: { emailType: 'engagement_nudge' },
+          select: { sentAt: true },
+          orderBy: { sentAt: 'desc' },
         },
       },
     });
@@ -47,8 +48,14 @@ async function runEngagementNudge(req: NextRequest) {
       const profile = (user.userProfile?.profile ?? {}) as Record<string, unknown>;
       if (profile.emailOptOut === true) { skipped++; continue; }
 
-      // Skip if nudged recently
-      if (user.emailLogs.length > 0) {
+      // Skip if lifetime cap reached, nudged within the interval, or any
+      // marketing email was sent very recently
+      const last = user.emailLogs[0]?.sentAt;
+      if (
+        user.emailLogs.length >= EMAIL_POLICY.NUDGE_MAX_LIFETIME ||
+        (last && last >= intervalCutoff) ||
+        recentlyEmailed.has(user.id)
+      ) {
         skipped++;
         continue;
       }
